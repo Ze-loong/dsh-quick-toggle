@@ -379,6 +379,10 @@ window.__ModuleLoader__.load({
       const pending = corePending(r.warnings);
       if (pending.length > 0) {
         const back = await setEntry(manager, item.entryId, true);
+        if (!back.ok || back.restart || back.startFailed) {
+          const detail = back.restart ? '需要重启 DSH 才能生效' : back.startFailed ?? back.reason;
+          return { ok: false, reason: `触发 DSH 核心依赖警告，未能确认恢复开启${detail ? `：${detail}` : ''}` };
+        }
         if (corePending(back.warnings).length === 0) {
           const m = /waiting for service: ([^)\s]+)/.exec(pending[0]);
           return { ok: false, coreDependency: (m && m[1]) || pending[0], reason: 'DSH 核心功能依赖它' };

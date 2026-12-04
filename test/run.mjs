@@ -50,6 +50,7 @@ function makeManager({ rejectRate = 0, seed = 7 } = {}) {
       maybeReject()
       pm.calls.push(`entry ${id}=${en}`)
       if (!(await pm.listPlugins()).some((p) => p.entryId === id)) return { application: 'failed', error: { code: 'unknown-plugin' } }
+      if (en && id === 'include:compaction-gate' && pm.coreRollbackOutcome) return { application: pm.coreRollbackOutcome }
       en ? disabled.delete(id) : disabled.add(id)
       return { application: 'applied', warnings: coreWarn() }
     },
@@ -143,12 +144,37 @@ await test('批量关闭→恢复：40% 随机拒绝下仍能完整往返', asyn
   assert.match(off.text, /自动保留 1 个/)              // compaction-gate 被识别为核心依赖
   assert.ok((await onNow(pm)).includes('theme'))       // 确认名单里的保留
   assert.ok(cfg.batchSnapshot.get().length > 0)
+  assert.ok(!cfg.batchSnapshot.get().some((s) => s.entryId === 'include:compaction-gate'))
   const back = await run('恢复')
   assert.equal(back.kind, 'success', back.text)
   await new Promise((r) => setTimeout(r, 600))
   assert.deepEqual(await onNow(pm), before)
   assert.equal(cfg.batchSnapshot.get().length, 0)
 })
+
+for (const outcome of ['overridden', 'restart-required']) {
+  await test(`核心依赖回滚未确认（${outcome}）：保留快照，Host 重新启动后仍可恢复`, async () => {
+    const pm = makeManager()
+    const before = await onNow(pm)
+    pm.coreRollbackOutcome = outcome
+    const { run, cfg } = await makeHost(pm)
+    const closed = await run('全部关闭 确认')
+    assert.equal(closed.kind, 'error', closed.text)
+    assert.match(closed.text, /未能确认恢复开启/)
+    assert.doesNotMatch(closed.text, /自动保留/)
+    assert.ok(!(await onNow(pm)).includes('compaction-gate'))
+    assert.ok(cfg.batchSnapshot.get().some((s) => s.entryId === 'include:compaction-gate'))
+
+    // 模拟从持久化数据启动新的 Host，不沿用旧 Host 的配置引用。
+    const persisted = JSON.parse(JSON.stringify(cfg.batchSnapshot.get()))
+    const restarted = await makeHost(pm, { batchSnapshot: persisted })
+    pm.coreRollbackOutcome = undefined
+    const restored = await restarted.run('恢复')
+    assert.equal(restored.kind, 'success', restored.text)
+    assert.deepEqual(await onNow(pm), before)
+    assert.deepEqual(restarted.cfg.batchSnapshot.get(), [])
+  })
+}
 
 await test('开启后启动失败会单独报告', async () => {
   const pm = makeManager()

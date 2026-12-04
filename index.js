@@ -346,8 +346,12 @@ export async function disableEntry(manager, item) {
   if (!r.ok) return r
   const pending = corePending(r.warnings)
   if (pending.length > 0) {
-    // 先重新打开；打开后等待消失，才说明确实是它导致的（避免把早就存在的等待算到它头上）
+    // 先重新打开；必须确认回滚生效，才能用告警是否消失判断依赖。
     const back = await setEntry(manager, item.entryId, true)
+    if (!back.ok || back.restart || back.startFailed) {
+      const detail = back.restart ? '需要重启 DSH 才能生效' : back.startFailed ?? back.reason
+      return { ok: false, reason: `触发 DSH 核心依赖警告，未能确认恢复开启${detail ? `：${detail}` : ''}` }
+    }
     if (corePending(back.warnings).length === 0) {
       const service = /waiting for service: ([^)\s]+)/.exec(pending[0])?.[1]
       return { ok: false, coreDependency: service ?? pending[0], reason: 'DSH 核心功能依赖它' }
@@ -578,13 +582,16 @@ export function apply(ctx, config) {
     for (const t of targets) if (!merged.some((s) => s.entryId === t.entryId)) merged.push({ entryId: t.entryId, bundle: t.bundle ?? '' })
     await writeConfig({ batchSnapshot: merged })
     const { off, kept, failed, restart } = await batchDisable(ctx.pluginManager, targets)
-    // 没关掉 / 被自动保留的，从快照里拿掉，免得恢复时误开
-    const notOff = new Set([...kept, ...failed].map((x) => x.item.entryId))
-    if (notOff.size) await writeConfig({ batchSnapshot: merged.filter((s) => !notOff.has(s.entryId) || old.some((o) => o.entryId === s.entryId)) })
-    const lines = [`已批量关闭 ${off.length} 个插件。用 /toggle 恢复 可还原。`]
+    // 只移除本轮确认已回滚的条目。失败不代表没关掉，保留记录供恢复重试。
+    const keptIds = new Set(kept.map((x) => x.item.entryId))
+    const oldIds = new Set(old.map((s) => s.entryId))
+    const remaining = merged.filter((s) => !keptIds.has(s.entryId) || oldIds.has(s.entryId))
+    if (remaining.length !== merged.length) await writeConfig({ batchSnapshot: remaining })
+    const lines = [`已批量关闭 ${off.length} 个插件。`]
     if (restart.length) lines.push(`另有 ${restart.length} 个已保存，需要重启 DSH 才会真正关闭：${restart.map((t) => t.title).join('、')}`)
     if (kept.length) lines.push(`自动保留 ${kept.length} 个（${kept.map((k) => `${k.item.title}：${k.why}`).join('；')}），建议加入“关闭前需确认”名单`)
-    if (failed.length) lines.push(`未能关闭：${failed.map((f) => `${f.item.title}（${f.why}）`).join('、')}`)
+    if (failed.length) lines.push(`操作未完成：${failed.map((f) => `${f.item.title}（${f.why}）`).join('、')}。这些条目的恢复记录已保留。`)
+    if (remaining.length) lines.push('用 /toggle 恢复 可还原。')
     lines.push('界面上残留的按钮或图标，在 /toggle 列表底部点「🔄 刷新页面」即可。')
     return { kind: failed.length ? 'error' : 'success', text: lines.join('\n') }
   }
