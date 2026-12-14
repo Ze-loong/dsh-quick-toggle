@@ -214,7 +214,10 @@ await test('浏览器端加载：注册按钮、配置面板和 /toggle 弹出�
     slots: { inject: (n, cb) => cb(), register: (o) => slots.push(o.name) },
     inject: (d, cb) => cb({
       remote: {
-        pluginManager: { listPlugins: async () => ok(await pm.listPlugins()), listBundles: async () => ok(await pm.listBundles()) },
+        pluginManager: {
+          listPlugins: async () => ok(await pm.listPlugins()),
+          listBundles: async function () { assert.equal(arguments.length, 1, 'listBundles expected 1 argument'); return ok(await pm.listBundles()) },
+        },
         settings: { describe: async () => ok({ namespaces: [{ ns: 'quick-toggle', value: { pinned: ['pkg-notes'], confirmBeforeDisable: ['pkg-theme'] } }] }), update: async () => ok({}) },
       },
       get: (n) => (n === 'commandUi' ? { decorate: (x) => { deco = x; return () => {} } } : n === 'sessions' ? sessions : undefined),

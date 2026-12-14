@@ -56,7 +56,7 @@ window.__ModuleLoader__.load({
       if (!m) throw new Error('插件管理服务不可用');
       return {
         listPlugins: async () => unwrap(await m.listPlugins()),
-        listBundles: async () => unwrap(await m.listBundles()),
+        listBundles: async (opts) => unwrap(await m.listBundles(opts)),
         setPluginEnabled: async (id, en) => unwrap(await m.setPluginEnabled(id, en)),
         setBundleEnabled: async (name, en) => unwrap(await m.setBundleEnabled(name, en)),
       };
