@@ -19,7 +19,7 @@
 ## 安装
 
 在插件页「添加插件」里输入 `dsh-quick-toggle`，或在 dsh-market 插件市场里搜索安装。
-需要 DeepSeek Harness 0.2.2 及以上（0.2.x）。
+需要 DeepSeek Harness 0.2.2 及以上（0.x）。
 
 ## 用法
 
@@ -75,7 +75,7 @@ npm run check # 语法检查
 - Safety: a confirm-before-disable list (model providers, theme, …), automatic re-enable when DSH reports that a core plugin is waiting on the one you turned off, and DSH's own `@deepseek-ai/*` core packages are never listed.
 - Changes go through DSH's `pluginManager` into the profile's user patch layer and apply live; plugin files are never modified.
 
-The UI is in Chinese. Requires DeepSeek Harness 0.2.2+ (0.2.x).
+The UI is in Chinese. Requires DeepSeek Harness 0.2.2+ (0.x).
 
 ## License
 

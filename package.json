@@ -1,6 +1,6 @@
 {
   "name": "dsh-quick-toggle",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "license": "MIT",
   "author": "Zeloong",
@@ -43,7 +43,7 @@
   },
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.2.2-rc.5 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.5 <1.0.0-0"
   },
   "peerDependencies": {
     "@deepseek-ai/schemastery": "^3.18.0"
